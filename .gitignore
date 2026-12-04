@@ -1,0 +1,10 @@
+.work/
+.agents/
+.codex/
+*.log
+node_modules/
+.clasp.json
+.clasprc.json
+__pycache__/
+.env
+.env.*

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101b26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="검사와 마법사가 별불을 되찾는 도트 액션 RPG.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="별불의 봉인 | STARFALL">
+<meta property="og:url" content="https://hadangs516.github.io/starfall-seal-rpg/">
+<meta property="og:description" content="잠든 왕국에 마지막 별불을 밝혀라. PC와 모바일에서 즐기는 도트 액션 RPG.">
+<meta property="og:image" content="https://hadangs516.github.io/starfall-seal-rpg/assets/share.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://hadangs516.github.io/starfall-seal-rpg/assets/share.jpg">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon.png">
+<link rel="apple-touch-icon" href="./assets/apple-touch.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="preload" href="./assets/neodgm.woff2" as="font" type="font/woff2" crossorigin>
+<title>별불의 봉인 | STARFALL</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="landing">
+<header class="bar">
+  <div class="brand"><img src="./assets/mark.png" width="34" height="34" alt="">STARFALL</div>
+  <nav aria-label="게임 설정"><button class="bar-btn" id="help"><i data-i="book"></i><span>모험 안내</span></button><button class="bar-btn" id="sound" aria-pressed="true" aria-label="소리 끄기"><i data-i="sound"></i><span>소리 켜짐</span></button></nav>
+</header>
+<section class="title-scene" aria-label="왕국 입구">
+  <div class="art" aria-hidden="true"></div><div class="glints" aria-hidden="true"></div>
+  <div class="scene-inner">
+   <div class="title-copy"><div class="genre"><span></span> PIXEL ACTION RPG</div><h1>별불의 봉인</h1>
+   <p>꺼져가는 왕국의 봉화, 그 마지막 불씨를 찾아서.</p>
+   <button class="atlas-btn" id="atlas"><i data-i="map"></i>왕국 지도 <span aria-hidden="true">↗</span></button></div>
+   <section class="login-panel" id="loginPanel">
+   <div class="panel-rule" aria-hidden="true"><span>✦</span></div>
+   <div class="panel-title"><img src="./assets/mark.png" alt="" width="31" height="31"><h2 id="panelHeading">모험가의 서재</h2></div>
+   <div class="tabs" aria-label="계정 메뉴"><button id="tabLogin" aria-pressed="true">로그인</button><button id="tabRegister" aria-pressed="false">새 계정</button></div>
+   <form id="auth"><label for="playerId">모험가 이름</label><div class="input-shell"><i data-i="user"></i><input id="playerId" name="username" autocomplete="username" required placeholder="한글 아이디" maxlength="12" spellcheck="false"></div>
+   <label for="pin">비밀번호</label><div class="input-shell"><i data-i="key"></i><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="current-password" placeholder="숫자 4자리 PIN"></div>
+   <p id="formMessage" role="status"></p><button class="primary" type="submit" id="submit"><i data-i="sword"></i><span>모험 이어가기</span><b aria-hidden="true">›</b></button></form>
+   <p class="sync"><span class="status-dot"></span><span id="saveMode">모험 기록 · 30초마다 자동 저장</span></p>
+   </section>
+  </div>
+</section>
+<footer class="foot"><span><i data-i="gamepad"></i> 키보드 · 터치 지원</span><button id="install"><i data-i="install"></i> 홈 화면에 설치</button></footer>
+</main>
+<main id="play" hidden aria-label="별불의 봉인 게임">
+ <canvas id="world" aria-label="게임 필드"></canvas>
+ <div id="gameOverlay"></div>
+ <div id="saveBadge" aria-live="polite"></div>
+</main>
+<dialog id="book"><div class="bookline"><span class="book-brand">✦ STARFALL</span><button id="dismiss" class="close" aria-label="닫기">×</button></div><div id="bookBody"></div></dialog>
+<dialog id="jobs"><div class="book-brand">✦ STARFALL</div><h2>어떤 길을 걸을까?</h2><p>이번 모험에 사용할 직업을 골라 줘.</p>
+ <div class="job-grid"><button data-job="knight"><img src="./assets/knight.webp" alt=""><strong>검사</strong><small>방패로 받아치고 검으로 파고든다.</small></button><button data-job="mage"><img src="./assets/mage.webp" alt=""><strong>마법사</strong><small>서리를 펼쳐 적의 발을 묶는다.</small></button></div><button id="back" class="textbtn">로그인으로 돌아가기</button>
+</dialog>
+<script type="module" src="./app.js"></script>
+</body></html>

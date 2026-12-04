@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "별불의 봉인 · STARFALL",
+  "short_name": "별불의 봉인",
+  "lang": "ko",
+  "description": "검사와 마법사의 별불을 되찾는 모험",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101b26",
+  "theme_color": "#101b26",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
