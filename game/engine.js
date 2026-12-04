@@ -2,6 +2,7 @@ import {generateMap,rand,routeTo} from './world.js';
 import {startField,tickField,fieldPoint,fieldHint,fieldRequired,fieldEnemyDown,fieldAct,fieldActionLabel} from './field.js';
 import {hazardAt} from './landmarks.js';
 import {chapters} from './chapters.js';
+import {unlockLevels} from './talents.js';
 export const JOBS={knight:'검사',mage:'마법사'};
 export const charms=[['이끼 호박','타격 시 생명력 2 회복'],['파도 수정','회피 대기 시간 30% 단축'],['태양 파편','생명력 절반 이하에서 공격력 35% 증가']];
 const phaseNames=['녹각의 숲','소용돌이의 노래','공명 수정','얼어붙은 분신','풀무의 숨결','분광의 장막'];
@@ -11,11 +12,12 @@ const num=(v,d=0)=>Number.isFinite(v)?v:d;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const levelCost=level=>36+level*18;
 export function newState(job){return {version:1,job:job==='mage'?'mage':'knight',level:1,xp:0,gold:18,chapter:0,stage:0,region:chapters[0].name,cleared:[],playSeconds:0,
- inventory:{shards:2,herbs:1,potions:3},equipment:{weapon:0,armor:0,charm:-1,owned:[]},story:{},run:null,kills:0,deaths:0,loops:0};}
+ inventory:{shards:2,herbs:1,potions:3},equipment:{weapon:0,armor:0,charm:-1,owned:[]},talents:[],story:{},run:null,kills:0,deaths:0,loops:0};}
 function cleanState(s,job){const defaults=newState(job);if(!s||typeof s!=='object')return defaults;const merged={...defaults,...s,inventory:{...defaults.inventory,...s.inventory},equipment:{...defaults.equipment,...s.equipment}};
  merged.chapter=clamp(Math.floor(num(merged.chapter)),0,5);merged.stage=clamp(Math.floor(num(merged.stage)),0,4);
  merged.level=clamp(Math.floor(num(merged.level,1)),1,150);merged.job=merged.job==='mage'?'mage':'knight';
  merged.cleared=Array.isArray(merged.cleared)?merged.cleared:[];merged.equipment.owned=Array.isArray(merged.equipment.owned)?merged.equipment.owned:[];
+ merged.talents=unlockLevels.map((level,i)=>merged.level>=level&&[0,1].includes(s.talents?.[i])?s.talents[i]:null);
  merged.playSeconds=Math.max(0,num(merged.playSeconds));return merged;}
 export class Adventure{
  constructor({state,job,emit=()=>{}}){
@@ -28,6 +30,11 @@ export class Adventure{
  get depth(){return this.s.chapter*5+this.s.stage+this.s.loops*8;}
  get maxHP(){return 98+this.s.level*7+this.s.equipment.armor*14+(this.s.job==='knight'?15:0);}
  get attackPower(){return (this.s.job==='mage'?16:18)+this.s.level*1.9+this.s.equipment.weapon*3.7;}
+ hasTalent(tier,choice){return this.s.talents[tier]===choice;}
+ setTalent(tier,choice){
+  if(!Number.isInteger(tier)||tier<0||tier>=unlockLevels.length||![0,1].includes(choice)||this.s.level<unlockLevels[tier])return false;
+  this.s.talents[tier]=choice;this.sound('gather');this.dirty();return true;
+ }
  get targetRoom(){if(this.run.field)return fieldPoint(this)?.room??this.run.field.origin;return this.w.goals.find(id=>!this.run.goals.includes(id))??this.w.end;}
  get targetPoint(){return fieldPoint(this)||this.w.rooms[this.targetRoom];}
  get objective(){if(this.run.field)return fieldHint(this);if(this.s.stage===4&&this.run.goals.length===3&&!this.run.expeditionSolved&&!this.run.hasBoss)return '별문에서 지역 봉인 원정';let n=this.run.goals.length;return this.run.won?'별문을 열고 다음 여정으로':n<this.w.goals.length?this.stage.targets[n]+' '+this.stage.verb:(this.s.stage===4?this.chapter.boss:mini[this.s.chapter])+' 만나기';}
@@ -83,25 +90,34 @@ export class Adventure{
  strike(){
   const p=this.p;if(p.cd>0||p.dash>0||this.channel)return;
   if(p.job==='mage'){
-   p.cd=.42;p.swing=.23;const target=this.nearby(137)[0];if(target)this.facing(target);
-   this.shots.push({player:true,x:p.x,y:p.y,dx:p.dx*188,dy:p.dy*188,life:.87,damage:this.attackPower,color:'#b3ebe4'});
+   const far=this.hasTalent(0,0);
+   p.cd=.42;p.swing=.23;const target=this.nearby(far?166:137)[0];if(target)this.facing(target);
+   this.shots.push({player:true,x:p.x,y:p.y,dx:p.dx*188,dy:p.dy*188,life:far?1:.87,damage:this.attackPower,color:'#b3ebe4'});
    this.sound('cast');this.sparkle('frost',p.x+p.dx*9,p.y+p.dy*9);
   }else{
-   p.combo=this.time-this.lastHit<.82?(p.combo+1)%3:0;this.lastHit=this.time;p.cd=p.combo===2?.46:.31;p.swing=.21;
-   const targets=this.nearby(p.combo===2?46:36);if(targets[0])this.facing(targets[0]);
-   for(const e of targets){const vx=e.x-p.x,vy=e.y-p.y;if(p.combo===2||vx*p.dx+vy*p.dy>=-7)this.damage(e,this.attackPower*(p.combo===2?1.5:1),p.combo===2);}
+   p.combo=this.time-this.lastHit<.82?(p.combo+1)%3:0;this.lastHit=this.time;
+   const heavy=p.combo===2;
+   p.cd=heavy?(this.hasTalent(3,0)?.27:.46):.31;p.swing=.21;
+   const targets=this.nearby((heavy?46:36)+(this.hasTalent(0,0)?10:0));if(targets[0])this.facing(targets[0]);
+   for(const e of targets){
+    const vx=e.x-p.x,vy=e.y-p.y;if(!heavy&&vx*p.dx+vy*p.dy< -7)continue;
+    this.damage(e,this.attackPower*(heavy?1.5:1),heavy);
+    if(heavy&&this.hasTalent(1,0))p.hp=Math.min(this.maxHP,p.hp+3);
+   }
+   if(heavy&&this.hasTalent(2,0))this.shots.push({player:true,blade:true,x:p.x+p.dx*12,y:p.y+p.dy*12,dx:p.dx*165,dy:p.dy*165,life:.57,damage:this.attackPower*.75,color:'#ffe19e'});
    this.sound('attack');this.sparkle('slash',p.x+p.dx*16,p.y+p.dy*16-5,Math.atan2(p.dy,p.dx));
   }
  }
  skill(){
   const p=this.p;if(p.skillCd>0||this.channel)return;
-  if(p.job==='knight'){p.guard=.95;p.skillCd=2.7;this.sound('ui');this.label(p.x,p.y-20,'받아치기','#bddbe4');}
-  else{p.skillCd=4.4;this.sound('cast');this.sparkle('frost',p.x,p.y-4);this.call('pulse',{x:p.x,y:p.y,r:71,color:'#bde4e6'});
-   for(const e of this.nearby(73)){e.frozen=e.boss?.7:2.0;this.damage(e,this.attackPower*1.1);}}
+  if(p.job==='knight'){p.guard=this.hasTalent(0,1)?1.35:.95;p.skillCd=2.7;this.sound('ui');this.label(p.x,p.y-20,'받아치기','#bddbe4');}
+  else{const radius=this.hasTalent(0,1)?94:73;
+   p.skillCd=this.hasTalent(2,1)?3.4:4.4;this.sound('cast');this.sparkle('frost',p.x,p.y-4);this.call('pulse',{x:p.x,y:p.y,r:radius-2,color:'#bde4e6'});
+   for(const e of this.nearby(radius)){e.frozen=e.boss?.7:2.0;this.damage(e,this.attackPower*1.1);}}
   this.journal('skill');
  }
- dodge(dx,dy){const p=this.p;if(p.dashCd>0||this.channel)return;let len=Math.hypot(dx,dy);if(len){p.dx=dx/len;p.dy=dy/len;}p.dash=.18;p.imm=.34;p.dashCd=this.s.equipment.charm===1?.85:1.3;p.guard=0;this.path=[];this.sound('dash');this.journal('dodge');}
- heal(){if(this.s.inventory.potions<1){this.msg('남은 약병이 없어. 공방에서 약초로 만들 수 있어.');return;}if(this.p.hp>=this.maxHP){this.msg('생명력이 가득 차 있어.');return;}this.s.inventory.potions--;this.p.hp=Math.min(this.maxHP,this.p.hp+Math.ceil(this.maxHP*.56));this.sound('heal');this.label(this.p.x,this.p.y-16,'회복','#b8e5af');this.dirty();}
+ dodge(dx,dy){const p=this.p;if(p.dashCd>0||this.channel)return;let len=Math.hypot(dx,dy);if(len){p.dx=dx/len;p.dy=dy/len;}p.dash=this.hasTalent(1,1)?.24:.18;p.imm=Math.max(p.imm,.34);p.dashCd=this.s.equipment.charm===1?.85:1.3;p.guard=0;this.path=[];this.sound('dash');this.journal('dodge');}
+ heal(){if(this.s.inventory.potions<1){this.msg('남은 약병이 없어. 공방에서 약초로 만들 수 있어.');return;}if(this.p.hp>=this.maxHP){this.msg('생명력이 가득 차 있어.');return;}this.s.inventory.potions--;this.p.hp=Math.min(this.maxHP,this.p.hp+Math.ceil(this.maxHP*.56));if(this.hasTalent(3,1))this.p.imm=2;this.sound('heal');this.label(this.p.x,this.p.y-16,'회복','#b8e5af');this.dirty();}
  damage(e,amount,stun=false){
   if(e.hp<=0)return;const pow=this.s.equipment.charm===2&&this.p.hp<this.maxHP/2?1.35:1;
   if(e.final&&this.foes.some(f=>f.hp>0&&f.ward===e.id)){amount*=.22;this.label(e.x,e.y-26,'결계를 깨뜨려!', '#a5d9d1');}
@@ -132,7 +148,7 @@ export class Adventure{
  }
  hurt(amount,source){let p=this.p;if(p.imm>0||p.dash>0)return;
   if(p.guard>0){this.sound('parry');this.call('hitstop',.085);this.call('shake',3);p.swing=.23;p.combo=2;p.guard=0;p.skillCd=.55;p.imm=.48;this.journal('parry');this.sparkle('slash',p.x,p.y-7,Math.atan2(p.dy,p.dx));this.label(p.x,p.y-26,'반격!','#fff0b0');
-   let foes=this.nearby(65);if(source&&source.hp>0&&!foes.includes(source))foes.push(source);for(const e of foes)this.damage(e,this.attackPower*2.1,true);return;}
+   let foes=this.nearby(65);if(source&&source.hp>0&&!foes.includes(source))foes.push(source);for(const e of foes)this.damage(e,this.attackPower*(this.hasTalent(2,1)?3.36:2.1),true);return;}
   p.hp=Math.max(0,p.hp-amount);p.imm=.68;p.flash=.22;this.sound('hurt');this.label(p.x,p.y-19,'−'+amount,'#ffb3a2');this.call('shake',3);
   if(p.hp===0){this.s.deaths++;const r=this.w.rooms[this.run.checkpoint]||this.w.rooms[0];p.x=r.x;p.y=r.y+14;p.hp=this.maxHP;p.imm=2;this.path=[];this.shots=[];this.channel=null;
    this.foes.forEach(e=>{e.wind=null;e.x=e.homeX;e.y=e.homeY;e.cd=1.4;});this.msg('별불이 너를 다시 불렀다. 마지막 제단에서 깨어났다.');this.dirty();}
@@ -180,7 +196,18 @@ export class Adventure{
    e.wind={mode,dx,dy,x:e.x,y:e.y,left:duration,total:duration,r};}
  }
  advanceShots(dt){for(const s of this.shots){s.life-=dt;if(s.life<=0)continue;s.x+=s.dx*dt;s.y+=s.dy*dt;if(this.w.solid(s.x,s.y)){s.life=0;continue;}
-  if(s.player){const e=this.foes.find(e=>e.hp>0&&dist(s,e)<(e.boss?17:11));if(e){s.life=0;const frozen=e.frozen>0;e.frozen=0;this.damage(e,s.damage*(frozen?2.15:1),frozen);}}
+  if(s.player){
+   const e=this.foes.find(e=>e.hp>0&&dist(s,e)<(e.boss?17:11));
+   if(e){
+    s.life=0;const frozen=!s.blade&&e.frozen>0;
+    if(frozen){e.frozen=0;if(this.hasTalent(1,0))this.p.hp=Math.min(this.maxHP,this.p.hp+4);}
+    this.damage(e,s.damage*(frozen?(this.hasTalent(3,0)?2.8:2.15):1),frozen);
+    if(!s.blade&&this.hasTalent(2,0)){
+     const second=this.foes.find(f=>f!==e&&f.hp>0&&dist(e,f)<34);
+     if(second)this.damage(second,s.damage*.48);
+    }
+   }
+  }
   else if(dist(s,this.p)<9){s.life=0;this.hurt(s.damage,this.foes.find(e=>e.id===s.source));}}
   this.shots=this.shots.filter(s=>s.life>0);}
  closestObject(){return this.objects.filter(o=>!(o.done&&['herb','chest','goal'].includes(o.type))&&!['camp','landmark','lantern','visitor'].includes(o.type)&&dist(o,this.p)<32).sort((a,b)=>dist(a,this.p)-dist(b,this.p))[0];}

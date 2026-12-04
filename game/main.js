@@ -3,6 +3,7 @@ import {chapters} from './chapters.js';
 import {Scene} from './scene.js';
 import {createAudio} from './audio.js';
 import {createChronicle} from './story.js';
+import {talents,unlockLevels} from './talents.js';
 const css=new URL('./game.css',import.meta.url).href;
 const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(id,label,small='',classes='')=>'<button type="button" data-do="'+id+'" class="'+classes+'">'+label+(small?'<small>'+small+'</small>':'')+'</button>';
@@ -43,13 +44,23 @@ export function startGame({canvas,container,state=null,job='knight',onChange=()=
   dialog=type;modal.hidden=false;updatePause();const c=app.s.chapter,i=app.s.stage,s=app.s,eq=s.equipment;
   let title='',body='',caption=app.chapter.name+'  /  '+(c+1)+'장';
   if(type==='menu'){
-   title='여행 가방';body='<p>'+app.stage.story+'</p>'+money()+'<div class="sf-menu-grid" style="margin-top:9px">'+button('map','지역 지도','목적지와 이동 경로')+button('forge','야영 공방','장비 강화와 약병 제작')+button('journal','별지기 수첩','의뢰 · 퍼즐 · 유물')+button('atlas','여정 목록','완료한 임무 다시 걷기')+button('guide','모험 안내','직업과 조작 방법')+button('sound',muted?'소리 켜기':'소리 끄기','음악 · 전투 효과음')+button('exit','타이틀로','현재 여정을 저장')+'</div>';
+   title='여행 가방';body='<p>'+app.stage.story+'</p>'+money()+'<div class="sf-menu-grid" style="margin-top:9px">'+button('map','지역 지도','목적지와 이동 경로')+button('forge','야영 공방','장비 강화와 약병 제작')+button('talents','직업 재능','레벨마다 두 가지 중 하나 선택')+button('journal','별지기 수첩','의뢰 · 퍼즐 · 유물')+button('atlas','여정 목록','완료한 임무 다시 걷기')+button('guide','모험 안내','직업과 조작 방법')+button('sound',muted?'소리 켜기':'소리 끄기','음악 · 전투 효과음')+button('exit','타이틀로','현재 여정을 저장')+'</div>';
   }else if(type==='guide'){
    title='모험 안내';body='<p>금빛 표식 세 곳을 차례로 조사하고 별문의 파수꾼을 쓰러뜨려. 휴대폰에서는 왼손으로 움직이고 오른손으로 싸워.</p><p>검사는 3연격과 받아치기, 마법사는 서리 폭발 뒤 일반 공격으로 빙결을 깨뜨릴 수 있어. 붉은 예고선이 차오르면 회피해.</p><div class="sf-wallet">WASD / 방향키 이동 · Z 공격 · X 특기 · Space 회피 · E 조사 · Q 약병 · G 길 안내 · J 수첩</div>';
   }else if(type==='map'){
    title=app.stage.name;caption='현장 지도  /  '+app.chapter.name;body='<canvas class="sf-map-large" width="364" height="210" aria-label="현재 위치와 제단 위치"></canvas><p>'+app.stage.story+'</p><div class="sf-wallet">'+app.stage.targets.map((t,k)=>'<span>'+(k<app.run.goals.length?'✓ ':k+1+'. ')+t+'</span>').join('')+'</div><div class="sf-tools">'+button('route','목적지로 이동','','sf-primary')+button('journal','수첩')+'</div>';
   }else if(type==='forge'){
    title='야영 공방';body=money()+'<h3>장비</h3><div class="sf-list">'+['weapon','armor'].map(k=>{const rank=eq[k];return button('craft-'+k,'<span>'+(k==='weapon'?(s.job==='mage'?'지팡이':'검'):'방어구')+' +'+rank+' 강화</span><em>'+(18+rank*12)+'금화 · 별가루 '+(2+Math.floor(rank/2))+'</em>');}).join('')+button('craft-potion','<span>회복 약병 제작</span><em>약초 2</em>')+'</div><h3>부적 하나 장착</h3><div class="sf-list">'+charms.map(([name,info],j)=>button('charm-'+j,'<span>'+name+'<small>'+info+'</small></span><em>'+(eq.charm===j?'장착 중':eq.owned.includes(j)?'장착':'45금화 · 별가루 5')+'</em>')).join('')+'</div>';
+  }else if(type==='talents'){
+   title=JOBS[s.job]+' 재능';
+   body='<p>각 단계에서 재능을 하나 골라. 여행 메뉴에서 무료로 바꿀 수 있어.</p>'+
+    talents[s.job].map((options,tier)=>{
+     const level=unlockLevels[tier];
+     return '<h3>Lv. '+level+(level>s.level?' · 잠김':'')+'</h3><div class="sf-list">'+options.map(([name,desc],i)=>{
+      const equipped=app.hasTalent(tier,i);
+      return '<button type="button" data-do="talent-'+tier+'-'+i+'" aria-pressed="'+equipped+'" '+(level>s.level?'disabled':'')+'><span>'+name+'<small>'+desc+'</small></span><em>'+(equipped?'선택 중':level>s.level?'잠김':'선택')+'</em></button>';
+     }).join('')+'</div>';
+    }).join('');
   }else if(type==='atlas'){
    title='여정 목록';let ch=chapters[atlasChapter];body='<div class="sf-atlas">'+chapters.map((d,k)=>button('atlas-'+k,d.name,'',k===atlasChapter?'current':'')).join('')+'</div><div class="sf-list">'+ch.stages.map((st,k)=>'<button type="button" data-do="trip-'+atlasChapter+'-'+k+'" '+(available(atlasChapter,k)?'':'disabled')+'><span>'+st.name+'</span><em>'+(s.cleared.includes(atlasChapter+':'+k)?'완료':atlasChapter===c&&k===i?'진행 중':available(atlasChapter,k)?'출발':'잠김')+'</em></button>').join('')+'</div>';
   }else if(type==='trip'){
@@ -67,7 +78,14 @@ export function startGame({canvas,container,state=null,job='knight',onChange=()=
  function act(id){audio.unlock();
   if(id==='sound'){muted=!muted;audio.setMuted(muted);onMuteChange(muted);renderDialog('menu');return;}
   if(id==='close'){closeDialog();return;}
-  if(id==='menu'||id==='map'||id==='guide'||id==='forge'||id==='exit'){renderDialog(id);return;}
+  if(id==='menu'||id==='map'||id==='guide'||id==='forge'||id==='talents'||id==='exit'){renderDialog(id);return;}
+  if(id.startsWith('talent-')){
+   const [,tier,choice]=id.split('-');
+   if(app.setTalent(Number(tier),Number(choice))){
+    renderDialog('talents');modal.querySelector('[data-do="'+id+'"]')?.focus({preventScroll:true});announce('재능을 익혔다.');
+   }
+   return;
+  }
   if(id==='journal'){openJournal();return;}
   if(id==='atlas'){atlasChapter=app.s.chapter;renderDialog('atlas');return;}
   if(id.startsWith('atlas-')){atlasChapter=Number(id.slice(6));renderDialog('atlas');return;}

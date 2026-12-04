@@ -1,4 +1,4 @@
-const CACHE = "starfall-seal-941056f54ef7d1f6";
+const CACHE = "starfall-seal-40c88f00485cd2ac";
 const FILES = [
   "./index.html",
   "./app.js",
